@@ -26,3 +26,12 @@ if (location.protocol !== 'file:') {
     a.href = href.slice(0,-10) || './';
   });
 }
+// SNSのリンク（URLを入れると表示されます）
+const sns = { x: '', instagram: '', tiktok: '', threads: '' };
+let snsShown = 0;
+for (const [key, url] of Object.entries(sns)) {
+  if (!url) continue;
+  document.querySelectorAll('[data-sns="' + key + '"]').forEach(a => { a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.hidden = false; });
+  snsShown++;
+}
+if (snsShown) document.querySelectorAll('.sns-empty').forEach(el => el.remove());
