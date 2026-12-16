@@ -1,0 +1,14 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>その契約、待った。｜体験版 白石編</title>
+<style>*{box-sizing:border-box}body{background:#12151f;color:#f3ebdd;margin:0;font:16px sans-serif;display:grid;place-items:center;height:100dvh;touch-action:none;overscroll-behavior:none}canvas{width:min(100vw,177.77778vh);height:auto;aspect-ratio:16/9;display:block;background:#05060b}aside{position:absolute;text-align:center;line-height:2;padding:1rem}progress{display:block;width:min(340px,76vw);height:12px;accent-color:#c8102e;margin:1em auto}</style>
+<canvas id="unity-canvas" width="1280" height="720" tabindex="0"></canvas><aside>読み込み中…<progress max="1" value="0"></progress></aside>
+<script>
+const c=document.querySelector('canvas'),a=document.querySelector('aside'),bar=document.querySelector('progress');
+{
+const loader=document.createElement('script');
+const fail=e=>{console.error(e);a.textContent='読み込めませんでした。通信環境を確認して、ページを再読み込みしてください。'};
+loader.src='Build/play.loader.js';loader.onerror=fail;
+loader.onload=()=>createUnityInstance(c,{dataUrl:'Build/play.data.unityweb',frameworkUrl:'Build/play.framework.js.unityweb',codeUrl:'Build/play.wasm.unityweb',streamingAssetsUrl:'StreamingAssets',companyName:'SonoKeiyaku',productName:'その契約、待った。 体験版',productVersion:'0.1',matchWebGLToCanvasSize:false},p=>bar.value=p).then(game=>{a.remove();c.focus();window.game=game}).catch(fail);
+document.head.append(loader)
+}
+</script></html>
+
