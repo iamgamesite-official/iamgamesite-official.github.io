@@ -27,7 +27,7 @@ if (location.protocol !== 'file:') {
   });
 }
 // SNSのリンク（URLを入れると表示されます）
-const sns = { x: '', instagram: '', tiktok: '', threads: '' };
+const sns = { x: '', instagram: '', tiktok: '', threads: 'https://www.threads.com/@y_tkg0902' };
 let snsShown = 0;
 for (const [key, url] of Object.entries(sns)) {
   if (!url) continue;
