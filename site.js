@@ -7,7 +7,7 @@ if (RELEASED) {
 const links = {
   play: 'play/index.html',
   download: 'https://github.com/iamgamesite-official/iamgamesite-official.github.io/releases/download/v0.1/SonoKeiyaku_Trial_v0.1_Windows.zip',
-  contact: 'https://github.com/iamgamesite-official/iamgamesite-official.github.io/issues',
+  contact: 'https://x.com/chirashigirl_gm',
   scan: ''
 };
 for (const [key, url] of Object.entries(links)) {
