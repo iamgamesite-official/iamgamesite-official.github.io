@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>魔導書の開封</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root { --gold: #ffd36b; --ink: #f4ecff; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #07040f; color: var(--ink);
+    font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+    user-select: none; -webkit-user-select: none; touch-action: none; overscroll-behavior: none; }
+  #app { position: fixed; inset: 0; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #bg { z-index: 0; }
+  #fx { z-index: 3; pointer-events: none; }
+
+  /* ===== 3D空間 ===== */
+  #stage { position: absolute; left: 50%; top: 50%; width: 420px; height: 840px; margin: -420px 0 0 -210px;
+    perspective: 1000px; perspective-origin: 50% 36%; z-index: 1; pointer-events: none; }
+  #world { position: absolute; left: 210px; top: 420px; width: 0; height: 0; transform-style: preserve-3d; }
+  .p3 { position: absolute; transform-style: preserve-3d; width: 0; height: 0; left: 0; top: 0; }
+  .pl { position: absolute; backface-visibility: hidden; -webkit-backface-visibility: hidden; background-size: 100% 100%; }
+  .pl.two { backface-visibility: visible; -webkit-backface-visibility: visible; }
+  .f-front { filter: brightness(1); } .f-back { filter: brightness(.55); }
+  .f-left { filter: brightness(.62); } .f-right { filter: brightness(.82); }
+  .f-top { filter: brightness(.95); } .f-bottom { filter: brightness(.45); }
+
+  /* ===== カード ===== */
+  .card { position: absolute; left: -75px; top: -107px; width: 150px; height: 214px; transform-style: preserve-3d; }
+  .cglow { position: absolute; left: -60px; top: -60px; right: -60px; bottom: -60px; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255,205,90,.85), rgba(255,180,60,.35) 55%, transparent 100%);
+    transform: translateZ(-2px); animation: pulse 1.6s ease-in-out infinite; }
+  .cf { position: absolute; inset: 0; border-radius: 9px; overflow: hidden;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .cf.front { transform: rotateY(180deg); visibility: hidden; }
+  .card.revealed .cf.front { visibility: visible; }
+  .back { background: radial-gradient(circle at 50% 45%, #2a3a8c, #0e1433 72%); border: 4px solid #3f53b6;
+    display: flex; align-items: center; justify-content: center; }
+  .back .ring { width: 92px; height: 92px; border-radius: 50%; border: 4px solid #6d80e0;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 0 12px rgba(110,130,240,.5) inset; }
+  .back .ring svg { width: 52px; height: 52px; fill: #8a9cf0; }
+  .back .mt { position: absolute; left: 0; right: 0; font-family: Cinzel, serif; font-weight: 700; font-size: 11px;
+    letter-spacing: .2em; text-align: center; color: #7f92ea; }
+  .back .mt.t { top: 12px; } .back .mt.b { bottom: 12px; }
+  .back.gold { background: radial-gradient(circle at 50% 45%, #b8862a, #5a3a08 75%); border-color: #ffd36b; }
+  .back.gold .ring { border-color: #ffe9a8; box-shadow: 0 0 16px rgba(255,220,120,.8) inset, 0 0 14px rgba(255,220,120,.7); }
+  .back.gold .ring svg { fill: #fff0b8; }
+  .back.gold .mt { color: #ffe9a8; }
+  .shine::after { content: ""; position: absolute; inset: -40%; pointer-events: none;
+    background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.55) 50%, transparent 60%);
+    animation: sweep 2.4s linear infinite; mix-blend-mode: screen; }
+  .front { background: var(--rc); padding: 5px; }
+  .front .inner { position: absolute; inset: 5px; border-radius: 6px; background: #15111f; }
+  .front .lb { position: absolute; left: 11px; top: 7px; font-family: Cinzel, serif; font-weight: 900; font-size: 13px;
+    color: var(--rc); text-shadow: 0 1px 2px #000; }
+  .front .st { position: absolute; right: 11px; top: 9px; font-size: 9px; color: var(--rc); letter-spacing: -1px; }
+  .front .art { position: absolute; left: 11px; top: 26px; width: 128px; height: 128px; border-radius: 4px;
+    border: 2px solid var(--rc); background: #222 center/cover no-repeat; }
+  .front .nm { position: absolute; left: 0; right: 0; top: 162px; text-align: center; font-weight: 900; font-size: 12.5px;
+    color: #fff; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+  .front .rj { position: absolute; left: 0; right: 0; top: 183px; text-align: center; font-weight: 700; font-size: 9px; color: var(--rc); }
+  .holo { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+    background: linear-gradient(115deg, transparent 30%, rgba(255,120,220,.5) 42%, rgba(120,220,255,.5) 50%, rgba(255,255,140,.5) 58%, transparent 70%);
+    background-size: 300% 300%; animation: holo 3s linear infinite; }
+  .r5 .front, .rb5 { background: conic-gradient(from 0deg, #ff5a8c, #ffd36b, #6dff9b, #5ac8ff, #c06bff, #ff5a8c); }
+  .rainbow { animation: hue 2.5s linear infinite; }
+  .rbf { position: absolute; inset: 0; background: conic-gradient(from 0deg, #ff5a8c, #ffd36b, #6dff9b, #5ac8ff, #c06bff, #ff5a8c); }
+  .r5 .front .art { border-color: #fff; } .r5 .front .lb, .r5 .front .st { color: #fff; }
+  @keyframes pulse { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+  @keyframes sweep { from { transform: translateX(-60%); } to { transform: translateX(60%); } }
+  @keyframes holo { from { background-position: 0% 0%; } to { background-position: 100% 100%; } }
+  @keyframes hue { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes spinr { to { transform: rotate(-360deg); } }
+
+  /* 後光 */
+  #rays { position: absolute; left: -330px; top: -330px; width: 660px; height: 660px; opacity: 0; pointer-events: none; }
+  #rays .rl { position: absolute; inset: 0; border-radius: 50%;
+    background: repeating-conic-gradient(from 0deg, var(--ray, #fff) 0deg 5deg, transparent 9deg 30deg);
+    -webkit-mask: radial-gradient(circle, #000 8%, rgba(0,0,0,.55) 35%, transparent 70%);
+    mask: radial-gradient(circle, #000 8%, rgba(0,0,0,.55) 35%, transparent 70%);
+    animation: spin 24s linear infinite; }
+  #rays .rl.b { inset: 90px; --ray: var(--ray2, #fff); animation: spinr 16s linear infinite; opacity: .75; }
+
+  /* ===== 重ねる画面 ===== */
+  #flash { position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0; }
+  #hud { position: absolute; left: 0; right: 0; top: 0; z-index: 6; padding: 12px 14px 0; display: flex; align-items: flex-start; justify-content: space-between; pointer-events: none; }
+  #hud .mid { text-align: center; flex: 1; }
+  #hud h1 { font-weight: 900; font-size: 22px; letter-spacing: .08em; color: var(--gold); text-shadow: 0 2px 10px rgba(180,110,255,.6); }
+  #hud .stats { font-size: 11px; opacity: .75; margin-top: 2px; }
+  .btn { pointer-events: auto; border: 1px solid rgba(255,211,107,.55); background: rgba(30,14,52,.72); color: var(--ink);
+    border-radius: 999px; padding: 8px 12px; font: 700 13px "Zen Kaku Gothic New", sans-serif; cursor: pointer;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); min-height: 40px; min-width: 44px; }
+  .btn:active { transform: scale(.96); }
+  .btn.big { font-size: 18px; padding: 14px 28px; background: linear-gradient(180deg, #8a3fd1, #5a1f9a); border-color: #ffd36b; box-shadow: 0 6px 24px rgba(140,60,220,.5); }
+  .btn.sub { font-size: 15px; padding: 12px 22px; }
+  #hint { position: absolute; left: 0; right: 0; bottom: calc(6% + env(safe-area-inset-bottom)); z-index: 6; text-align: center;
+    font-weight: 700; font-size: 16px; text-shadow: 0 2px 6px #000; pointer-events: none; animation: blink 1.6s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: .45; } }
+  #banner { position: absolute; left: 0; right: 0; top: 13%; z-index: 6; text-align: center; pointer-events: none;
+    font-family: Cinzel, serif; font-weight: 900; font-size: 40px; letter-spacing: .04em; opacity: 0;
+    -webkit-text-stroke: 1.5px rgba(0,0,0,.6); text-shadow: 0 0 18px currentColor, 0 4px 8px #000; }
+  #banner.show { animation: bannerIn .45s cubic-bezier(.2,1.6,.4,1) forwards, bannerBob 1.2s .45s ease-in-out infinite; }
+  @keyframes bannerIn { from { opacity: 0; transform: scale(3); } to { opacity: 1; transform: scale(1); } }
+  @keyframes bannerBob { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 1; transform: scale(1.05); } }
+
+  .overlay { position: absolute; inset: 0; z-index: 8; background: rgba(8,4,18,.94);
+    display: none; flex-direction: column; align-items: center; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+  .overlay.on { display: flex; }
+  #summary { justify-content: center; gap: 14px; padding: 20px; }
+  #summary h2 { font-weight: 900; font-size: 22px; text-align: center; }
+  .grid5 { display: grid; grid-template-columns: repeat(3, 104px); gap: 10px; justify-content: center; }
+  .grid5 .mini:nth-child(4) { grid-column: 1 / span 1; margin-left: 57px; }
+  .grid5 .mini:nth-child(5) { margin-left: 57px; }
+  .mini { position: relative; width: 104px; height: 148px; perspective: 600px; }
+  .mini .card { position: absolute; left: 0; top: 0; transform: scale(.693); transform-origin: 0 0; }
+  .mini .card .cf.front, #detail .card .cf.front { transform: none; visibility: visible; }
+  /* 一覧の小さいカードは動きを止めて軽くする（スマホのメモリ対策） */
+  .mini { perspective: none; }
+  .mini .card { transform-style: flat; }
+  .mini .card, .mini .card * { animation: none !important; }
+  .mini .cglow, .mini .holo { display: none; }
+  .mini .card .cf.back, #detail .card .cf.back { display: none; }
+  .pop { animation: popIn .35s cubic-bezier(.2,1.6,.4,1) both; }
+  @keyframes popIn { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: scale(1); } }
+  .newtag { position: absolute; right: -6px; top: -8px; z-index: 2; background: #ff3e7f; color: #fff; font: 900 10px Cinzel, serif;
+    padding: 3px 6px; border-radius: 6px; box-shadow: 0 2px 8px rgba(255,62,127,.6); }
+  .rates { font-size: 10px; opacity: .65; text-align: center; line-height: 1.5; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+  /* 図鑑 */
+  #dex { padding: 16px 12px 40px; }
+  #dex .head { width: 100%; max-width: 520px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  #dex h2 { font-weight: 900; font-size: 22px; color: var(--gold); }
+  .bar { width: 100%; max-width: 520px; height: 10px; border-radius: 99px; background: rgba(255,255,255,.12); overflow: hidden; margin: 4px 0 14px; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, #8a3fd1, #ffd36b); }
+  .sec { width: 100%; max-width: 520px; margin-bottom: 18px; }
+  .sec h3 { font-size: 15px; font-weight: 900; margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .dgrid { display: grid; grid-template-columns: repeat(auto-fill, 104px); gap: 10px; justify-content: center; }
+  .slot { position: relative; width: 104px; height: 148px; cursor: pointer; }
+  .slot .cnt { position: absolute; right: 4px; bottom: 4px; z-index: 2; background: rgba(0,0,0,.75); border-radius: 6px; padding: 1px 6px; font-size: 11px; font-weight: 900; }
+  .unk { position: absolute; inset: 0; border-radius: 7px; border: 2px dashed; background: rgba(255,255,255,.04);
+    display: flex; align-items: center; justify-content: center; font: 900 34px Cinzel, serif; opacity: .45; }
+  #detail { justify-content: center; gap: 16px; z-index: 9; }
+  #detail .big { width: 225px; height: 321px; perspective: 900px; }
+  #detail .big .card { left: 0; top: 0; transform-origin: 0 0; }
+  #detail .info { text-align: center; }
+  #detail .info b { font-size: 20px; display: block; }
+
+  /* 10連・スキップ */
+  #modes { position: absolute; left: 0; right: 0; bottom: calc(12% + env(safe-area-inset-bottom)); z-index: 6; display: none; justify-content: center; gap: 12px; }
+  #modes .btn.big { font-size: 17px; padding: 13px 22px; }
+  #modes .btn.ten { background: linear-gradient(180deg, #d9a43a, #8a5a12); color: #fff; box-shadow: 0 6px 24px rgba(255,190,70,.45); }
+  #skipBtn { position: absolute; right: 14px; top: calc(64px + env(safe-area-inset-top)); z-index: 7; display: none; }
+  #prog { position: absolute; left: 0; right: 0; top: calc(64px + env(safe-area-inset-top)); z-index: 6; text-align: center; pointer-events: none;
+    font: 900 15px Cinzel, "Zen Kaku Gothic New", serif; color: var(--gold); text-shadow: 0 2px 6px #000; display: none; }
+  #summary.multi { justify-content: flex-start; }
+  .gridN { display: grid; grid-template-columns: repeat(5, 62px); gap: 6px 5px; justify-content: center; padding-top: 4px; }
+  .gridN .mini { width: 62px; height: 89px; }
+  .gridN .mini .card { transform: scale(.413); }
+  .gridN .newtag { font-size: 8px; padding: 2px 4px; right: -4px; top: -6px; }
+  .tally { font-size: 13px; text-align: center; line-height: 1.6; }
+  .tally b { margin: 0 4px; }
+
+  /* ミシックの全画面演出 */
+  #cutin { position: absolute; inset: 0; z-index: 10; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    overflow: hidden; background: #05020c; perspective: 1200px; }
+  #cutin.on { display: flex; animation: fadeIn .3s ease-out; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  #cutin .cbg { position: absolute; left: 50%; top: 50%; width: 130vmax; height: 130vmax; margin: -65vmax 0 0 -65vmax;
+    background: repeating-conic-gradient(from 0deg, rgba(255,255,255,.13) 0deg 5deg, transparent 5deg 15deg);
+    -webkit-mask: radial-gradient(circle, #000 10%, transparent 70%); mask: radial-gradient(circle, #000 10%, transparent 70%);
+    animation: spin 40s linear infinite; }
+  #cutin .cglow2 { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, rgba(220,140,255,.55), rgba(90,40,180,.25) 40%, transparent 70%);
+    animation: pulse 3s ease-in-out infinite; }
+  #cutin .ctitle { position: relative; font: 900 clamp(30px, 8vw, 46px) Cinzel, serif; color: #fff; letter-spacing: .06em;
+    -webkit-text-stroke: 1.5px rgba(0,0,0,.5); text-shadow: 0 0 20px #ff7ad9, 0 0 40px #7ab8ff; animation: hue 2.5s linear infinite, bannerIn .5s .25s cubic-bezier(.2,1.6,.4,1) both; }
+  #cutin .cwrap { position: relative; transform-style: preserve-3d; animation: cardIn 1s cubic-bezier(.2,1.3,.3,1) both; }
+  @keyframes cardIn { 0% { transform: translateZ(-900px) rotateZ(-25deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+  #cutin .ctilt { transform-style: preserve-3d; transition: transform .15s linear; }
+  #cutin .cbig { --w: min(84vw, calc(74vh * 5 / 7), 520px); position: relative; width: var(--w); height: calc(var(--w) * 7 / 5);
+    border-radius: calc(var(--w) * .05); overflow: hidden; animation: sway 6s ease-in-out infinite;
+    box-shadow: 0 0 50px rgba(255,255,255,.35), 0 0 140px rgba(200,120,255,.6); }
+  @keyframes sway { 0%,100% { transform: rotateY(-5deg) rotateX(2deg) translateY(0); } 50% { transform: rotateY(5deg) rotateX(-2deg) translateY(-8px); } }
+  #cutin .cmedia { position: absolute; inset: 2.6%; border-radius: calc(var(--w) * .035); overflow: hidden; background: #000; }
+  #cutin .still, #cutin .mov { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #cutin .still { transform-origin: 50% 40%; animation: kb 7s ease-in-out infinite alternate; }
+  @keyframes kb { 0% { transform: scale(1.1) translate(-2%, 1.5%); } 50% { transform: scale(1.2) translate(1.5%, -1.5%); } 100% { transform: scale(1.13) translate(2%, 2%); } }
+  #cutin .still.hide { display: none; }
+  #cutin .mov { opacity: 0; transition: opacity .5s; }
+  #cutin .mov.on { opacity: 1; }
+  #cutin .cmist { position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 115%, rgba(255,190,255,.5), transparent 55%), linear-gradient(to top, rgba(12,0,30,.9), transparent 34%);
+    animation: pulse 3s ease-in-out infinite; }
+  #cutin .mote { position: absolute; bottom: -12px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px 3px rgba(255,220,255,.9);
+    animation: rise linear infinite; opacity: 0; }
+  @keyframes rise { 0% { transform: translate(0, 0) scale(.5); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(var(--dx), -110vh) scale(1.3); opacity: 0; } }
+  #cutin .cshine { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+    background: linear-gradient(115deg, transparent 38%, rgba(255,255,255,.5) 50%, transparent 62%); background-size: 260% 100%;
+    animation: shineX 3.4s ease-in-out infinite; }
+  @keyframes shineX { from { background-position: 140% 0; } to { background-position: -40% 0; } }
+  #cutin .cname { position: absolute; left: 0; right: 0; bottom: 8.5%; text-align: center; font-weight: 900; font-size: calc(var(--w) * .075);
+    color: #fff; text-shadow: 0 0 14px #c06bff, 0 2px 4px #000; }
+  #cutin .crar { position: absolute; left: 0; right: 0; bottom: 4.5%; text-align: center; font-weight: 900; font-size: calc(var(--w) * .036);
+    color: #fff; letter-spacing: .1em; text-shadow: 0 1px 4px #000; }
+  #cutin .clb { position: absolute; left: 6%; top: 4.5%; font: 900 calc(var(--w) * .05) Cinzel, serif; color: #fff; text-shadow: 0 0 10px #ff7ad9, 0 2px 4px #000; }
+  #cutin .ctap { position: relative; font-weight: 700; font-size: 14px; opacity: 0; text-shadow: 0 2px 6px #000; }
+  #cutin .ctap.on { opacity: 1; animation: blink 1.6s ease-in-out infinite; }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="bg"></canvas>
+  <div id="stage"><div id="world"></div></div>
+  <canvas id="fx"></canvas>
+  <div id="flash"></div>
+  <div id="hud">
+    <button class="btn" id="dexBtn">📖 図鑑</button>
+    <div class="mid"><h1>魔導書の開封</h1><div class="stats" id="stats"></div></div>
+    <button class="btn" id="muteBtn">🔊</button>
+  </div>
+  <div id="banner"></div>
+  <div id="hint"></div>
+  <div id="prog"></div>
+  <button class="btn" id="skipBtn">スキップ ⏭</button>
+  <div id="modes"><button class="btn big" id="m1">1冊開く</button><button class="btn big ten" id="m10">10連開封</button></div>
+  <div id="cutin"></div>
+  <div class="overlay" id="summary"></div>
+  <div class="overlay" id="dex"></div>
+  <div class="overlay" id="detail"></div>
+</div>
+
+<script>
+"use strict";
+// ================= データ =================
+const RS = ["C", "UC", "R", "SR", "UR", "MYTHIC"];
+const RJ = ["コモン", "アンコモン", "レア", "スーパーレア", "ウルトラレア", "ミシック"];
+const RC = ["#9ea3ad", "#59d173", "#4d99ff", "#ffcc40", "#c766ff", "#ff5a8c"];
+const PREF = ["c", "uc", "r", "sr", "ur", "m"];
+const NAMES = [
+  ["スライムの子", "見習い剣士", "森のキノコ", "ちいさなコウモリ", "石ころゴーレム", "村の番犬", "あおい小鳥", "ねぼけ猫"],
+  ["風の弓使い", "鉄壁の盾兵", "氷の妖精", "炎のトカゲ", "森の賢者", "月夜のオオカミ"],
+  ["雷鳴の騎士", "深海の歌姫", "紅蓮の魔導士", "白銀のユニコーン", "影の暗殺者"],
+  ["天空の竜騎士", "時を操る魔女", "黄金の不死鳥", "星詠みの巫女"],
+  ["終焉の黒竜", "神域の大天使", "混沌の魔王"],
+  ["創世神アルカディア", "虚無の覇王ゼノス"],
+];
+const NORMAL = [60, 25, 10, 3.8, 1, 0.2];
+const RARESLOT = [0, 0, 75, 18, 5.5, 1.5];
+const ALL = [];
+NAMES.forEach((list, r) => list.forEach((name, i) => ALL.push({ r, i, id: PREF[r] + i, name })));
+const byId = Object.fromEntries(ALL.map(d => [d.id, d]));
+
+// ================= 小物 =================
+const $ = s => document.querySelector(s);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => t * t * (3 - 2 * t);
+const TS = () => window.__slow || 1; // テスト用のスローモーション（ふだんは1）
+const sleep = ms => new Promise(r => setTimeout(r, ms * TS()));
+const tween = (sec, fn) => new Promise(res => {
+  const t0 = performance.now(), d = sec * TS();
+  const step = now => { const k = Math.min(1, (now - t0) / 1000 / d); fn(k); k < 1 ? requestAnimationFrame(step) : res(); };
+  requestAnimationFrame(step);
+});
+function div(cls, parent, html) { const d = document.createElement("div"); if (cls) d.className = cls; if (html) d.innerHTML = html; if (parent) parent.appendChild(d); return d; }
+function plane(parent, w, h, transform, bg, cls) {
+  const d = div("pl " + (cls || ""), parent);
+  d.style.width = w + "px"; d.style.height = h + "px";
+  d.style.left = (-w / 2) + "px"; d.style.top = (-h / 2) + "px";
+  d.style.transform = transform;
+  if (bg) d.style.background = bg;
+  return d;
+}
+function group(parent, transform) { const g = div("p3", parent); if (transform) g.style.transform = transform; return g; }
+function box(parent, cx, cy, cz, w, h, d, f) {
+  const t = `translate3d(${cx}px,${cy}px,${cz}px) `;
+  plane(parent, w, h, t + `translateZ(${d / 2}px)`, f.front, "f-front");
+  plane(parent, w, h, t + `rotateY(180deg) translateZ(${d / 2}px)`, f.back, "f-back");
+  plane(parent, d, h, t + `rotateY(-90deg) translateZ(${w / 2}px)`, f.left, "f-left");
+  plane(parent, d, h, t + `rotateY(90deg) translateZ(${w / 2}px)`, f.right, "f-right");
+  plane(parent, w, d, t + `rotateX(90deg) translateZ(${h / 2}px)`, f.top, "f-top");
+  plane(parent, w, d, t + `rotateX(-90deg) translateZ(${h / 2}px)`, f.bottom, "f-bottom");
+}
+function tex(w, h, draw) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); return c; }
+const url = c => `url(${c.toDataURL("image/png")}) center/100% 100%`;
+function grain(g, w, h, amt) {
+  for (let i = 0; i < w * h / 7; i++) {
+    const v = Math.random() < .5 ? 0 : 255;
+    g.fillStyle = `rgba(${v},${v},${v},${Math.random() * amt})`;
+    g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+  }
+}
+function starPath(g, cx, cy, R, r) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r : R;
+    g.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
+  }
+  g.closePath();
+}
+function runeDraw(g, cx, cy, R, color, lw) {
+  g.strokeStyle = color; g.lineWidth = lw;
+  const ring = r => { g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke(); };
+  ring(R); ring(R * .9); ring(R * .62); ring(R * .32);
+  for (let i = 0; i < 48; i++) {
+    const a = i / 48 * Math.PI * 2;
+    g.beginPath(); g.moveTo(cx + Math.cos(a) * R * .91, cy + Math.sin(a) * R * .91);
+    g.lineTo(cx + Math.cos(a) * R * .99, cy + Math.sin(a) * R * .99); g.stroke();
+  }
+  for (const off of [0, Math.PI / 3]) {
+    g.beginPath();
+    for (let k = 0; k < 4; k++) { const a = -Math.PI / 2 + off + k * Math.PI * 2 / 3; g.lineTo(cx + Math.cos(a) * R * .88, cy + Math.sin(a) * R * .88); }
+    g.stroke();
+  }
+  for (let k = 0; k < 12; k++) {
+    const a = k / 12 * Math.PI * 2;
+    g.beginPath(); g.arc(cx + Math.cos(a) * R * .76, cy + Math.sin(a) * R * .76, R * .04, 0, Math.PI * 2); g.stroke();
+  }
+}
+const STAR_SVG = '<svg viewBox="-50 -50 100 100"><path d="M0,-48 L11,-15 46,-15 18,6 28,40 0,20 -28,40 -18,6 -46,-15 -11,-15Z"/></svg>';
+
+// ================= テクスチャ（その場で描く） =================
+const T = {};
+function makeTextures() {
+  T.leather = url(tex(64, 64, (g, w, h) => { g.fillStyle = "#5a2272"; g.fillRect(0, 0, w, h); grain(g, w, h, .12); }));
+  T.gold = "linear-gradient(135deg,#ffe9a8,#c8922c 45%,#ffe08a 60%,#9a6a18)";
+  T.paper = "#efe4c8";
+  T.edgeV = "repeating-linear-gradient(90deg,#f1e7cd 0 3px,#c9bb98 3px 4px)";
+  T.edgeH = "repeating-linear-gradient(0deg,#f1e7cd 0 3px,#c9bb98 3px 4px)";
+  T.cover = url(tex(380, 520, (g, w, h) => {
+    const bg = g.createLinearGradient(0, 0, w, h); bg.addColorStop(0, "#6a2a88"); bg.addColorStop(1, "#3c1252");
+    g.fillStyle = bg; g.fillRect(0, 0, w, h); grain(g, w, h, .1);
+    const v = g.createRadialGradient(w / 2, h / 2, w * .2, w / 2, h / 2, w * .8); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.55)");
+    g.fillStyle = v; g.fillRect(0, 0, w, h);
+    const gold = g.createLinearGradient(0, 0, w, h); gold.addColorStop(0, "#fff0b0"); gold.addColorStop(.5, "#d9a43c"); gold.addColorStop(1, "#ffe08a");
+    g.strokeStyle = gold; g.lineWidth = 7; g.strokeRect(20, 20, w - 40, h - 40);
+    g.lineWidth = 2; g.strokeRect(34, 34, w - 68, h - 68);
+    for (const [x, y] of [[34, 34], [w - 34, 34], [34, h - 34], [w - 34, h - 34]]) { g.beginPath(); g.arc(x, y, 11, 0, Math.PI * 2); g.stroke(); }
+    g.lineWidth = 5; g.beginPath(); g.arc(w / 2, h / 2, 118, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 2; g.beginPath(); g.arc(w / 2, h / 2, 100, 0, Math.PI * 2); g.stroke();
+    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; g.beginPath(); g.moveTo(w / 2 + Math.cos(a) * 124, h / 2 + Math.sin(a) * 124); g.lineTo(w / 2 + Math.cos(a) * 136, h / 2 + Math.sin(a) * 136); g.lineWidth = 4; g.stroke(); }
+    g.fillStyle = gold; starPath(g, w / 2, h / 2, 88, 38); g.fill();
+    const gem = g.createRadialGradient(w / 2 - 6, h / 2 - 6, 2, w / 2, h / 2, 22); gem.addColorStop(0, "#ffd0e0"); gem.addColorStop(.4, "#e0245e"); gem.addColorStop(1, "#5a0020");
+    g.fillStyle = gem; g.beginPath(); g.arc(w / 2, h / 2, 22, 0, Math.PI * 2); g.fill();
+  }));
+  T.coverIn = url(tex(380, 520, (g, w, h) => {
+    g.fillStyle = "#4a1a60"; g.fillRect(0, 0, w, h); g.fillStyle = "#d9c9a2"; g.fillRect(22, 22, w - 44, h - 44); grain(g, w, h, .08);
+  }));
+  T.rune = url(tex(368, 496, (g, w, h) => {
+    g.fillStyle = "#f1e6c8"; g.fillRect(0, 0, w, h); grain(g, w, h, .06);
+    const v = g.createRadialGradient(w / 2, h / 2, w * .3, w / 2, h / 2, w * .75); v.addColorStop(0, "rgba(120,80,30,0)"); v.addColorStop(1, "rgba(120,80,30,.35)");
+    g.fillStyle = v; g.fillRect(0, 0, w, h);
+    runeDraw(g, w / 2, h / 2, 150, "rgba(110,40,140,.85)", 2.2);
+    g.fillStyle = "rgba(90,50,60,.55)";
+    for (const y0 of [30, 440]) for (let y = y0; y < y0 + 30; y += 9) for (let x = 40; x < w - 40; x += rnd(14, 30)) g.fillRect(x, y, rnd(6, 18), 2);
+  }));
+  T.page = url(tex(368, 496, (g, w, h) => {
+    g.fillStyle = "#f3e9cf"; g.fillRect(0, 0, w, h); grain(g, w, h, .05);
+    g.fillStyle = "rgba(70,45,50,.45)";
+    for (let y = 40; y < h - 40; y += 16) for (let x = 36; x < w - 36; x += rnd(16, 34)) g.fillRect(x, y, rnd(8, 22), 2);
+  }));
+  T.circle = tex(512, 512, (g, w, h) => {
+    g.shadowColor = "rgba(190,140,255,1)"; g.shadowBlur = 14;
+    runeDraw(g, w / 2, h / 2, 240, "rgba(225,200,255,.95)", 3);
+  });
+  T.circleUrl = `url(${T.circle.toDataURL()}) center/100% 100%`;
+}
+
+// ================= 3D空間を組み立てる =================
+const W3 = {};
+const BD = 72; // 魔導書のページの厚み
+function buildWorld() {
+  const world = $("#world");
+  W3.world = world;
+  // 奥へ続く柱の回廊
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 8; i++) {
+      const z = -230 - i * 270, x = side * (250 + i * 26);
+      const f = Math.min(1, i / 7);
+      const c0 = `rgb(${lerp(22, 46, f)|0},${lerp(12, 26, f)|0},${lerp(34, 64, f)|0})`;
+      const c1 = `rgb(${lerp(60, 70, f)|0},${lerp(34, 40, f)|0},${lerp(86, 92, f)|0})`;
+      plane(world, 96, 1500, `translate3d(${x}px,-500px,${z}px)`,
+        `repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 2px, transparent 2px 16px), linear-gradient(90deg, ${c0}, ${c1} 45%, ${c0})`);
+      plane(world, 120, 120, `translate3d(${x}px,-260px,${z + 30}px)`, "radial-gradient(closest-side, rgba(200,150,255,.55), transparent)");
+    }
+  }
+  // 床
+  plane(world, 3400, 3400, "translate3d(0,246px,-1100px) rotateX(90deg)",
+    "radial-gradient(closest-side at 50% 68%, rgba(70,34,104,1), rgba(24,12,40,1) 45%, rgba(8,4,16,0) 100%)");
+  W3.circleGlow = plane(world, 820, 820, "translate3d(0,244px,20px) rotateX(90deg)", "radial-gradient(closest-side, rgba(160,100,255,.45), transparent)");
+  W3.circle = plane(world, 560, 560, "", T.circleUrl);
+  W3.beam = plane(world, 300, 1100, "translate3d(0,-300px,-80px)", "radial-gradient(closest-side, rgba(180,130,255,.22), transparent)");
+
+  // 魔導書
+  const book = group(world);
+  W3.book = book;
+  W3.aura = plane(book, 560, 680, "translateZ(-70px)", "radial-gradient(closest-side, rgba(255,255,255,.8), rgba(255,255,255,.2) 50%, transparent)", "two");
+  W3.aura.style.opacity = 0;
+  const L = T.leather;
+  box(book, 2, 0, -BD / 2 - 4, 198, 264, 8, { front: L, back: L, left: L, right: L, top: L, bottom: L });
+  box(book, -98, 0, 0, 12, 264, BD + 16, { front: L, back: L, left: L, right: L, top: L, bottom: L });
+  box(book, 2, 0, 0, 186, 250, BD, { front: T.rune, back: T.paper, left: T.edgeV, right: T.edgeV, top: T.edgeH, bottom: T.edgeH });
+  W3.pageGlow = plane(book, 300, 340, `translate3d(2px,0,${BD / 2 + 4}px)`, "radial-gradient(closest-side, rgba(255,255,255,1), rgba(255,255,255,.35) 45%, transparent)", "two");
+  W3.pageGlow.style.opacity = 0;
+  W3.pages = [];
+  for (let i = 0; i < 7; i++) {
+    const pz = BD / 2 + .6 + i * .5;
+    const pv = group(book, `translate3d(-92px,0,${pz}px)`);
+    plane(pv, 186, 250, "translate3d(93px,0,0)", T.page, "two");
+    W3.pages.push({ el: pv, z: pz, a: 0 });
+  }
+  const cp = group(book);
+  W3.cover = cp;
+  box(cp, 99, 0, 0, 198, 264, 8, { front: T.cover, back: T.coverIn, left: L, right: L, top: L, bottom: L });
+  box(cp, 199, 0, -BD / 2 - 4, 8, 52, BD + 12, { front: T.gold, back: T.gold, left: T.gold, right: T.gold, top: T.gold, bottom: T.gold });
+  W3.gem = plane(cp, 80, 80, "translate3d(99px,0,4.6px)", "radial-gradient(closest-side, rgba(255,140,200,1), rgba(255,60,140,.5) 50%, transparent)");
+  W3.gem.style.opacity = 0;
+  W3.leak = plane(book, 40, 300, `translate3d(101px,0,${BD / 2 - 2}px)`, "radial-gradient(closest-side, rgba(255,215,110,1), rgba(255,200,80,.4) 55%, transparent)", "two");
+  W3.leak.style.opacity = 0;
+
+  // 暗転用の板と後光とカード置き場
+  W3.dim = plane(world, 9000, 9000, "translate3d(0,0,150px)", "#000", "two");
+  W3.dim.style.opacity = 0;
+  W3.rays = div("", world); W3.rays.id = "rays";
+  div("rl", W3.rays); div("rl b", W3.rays);
+  W3.cards = group(world);
+}
+
+// ================= 状態 =================
+const S = {
+  state: "idle", token: 0, time: 0,
+  book: { x: 0, y: 10, z: 0, rx: 0, ry: 0, rz: 0, idle: true },
+  coverA: 0, tell: 0, tellTimer: 2, twitch: 0, twitchAmp: 0,
+  circleSpeed: 12, circleAngle: 0, circleBright: .65, circleRainbow: false,
+  sway: { x: 0, y: 0 }, pointer: { x: .5, y: .5 },
+  shake: 0, shakeDecay: 0, dim: 0, raysA: 0, raysT: 0, raysColor: "#fff", raysColor2: "#fff", raysRainbow: false,
+  bgRainbow: false, pack: [], cards: [], cur: 0, newIds: new Set(),
+};
+let dex = { counts: {}, packs: 0 };
+
+// ================= 音 =================
+const SFX = ["reveal_c", "reveal_uc", "reveal_r", "reveal_sr", "reveal_ur", "reveal_mythic", "charge_sr", "charge_ur", "charge_mythic",
+  "heartbeat", "tell_glint", "page_flutter", "card_fly", "card_flip", "whoosh", "button", "book_open", "book_open_gold", "book_open_rainbow"];
+let actx = null, master = null, muted = false;
+const buffers = {};
+function loadMuted() { try { muted = localStorage.getItem("grimoire_muted") === "1"; } catch (e) {} }
+function initAudio() {
+  if (actx) { if (actx.state === "suspended") actx.resume().catch(() => {}); return; }
+  try {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    master = actx.createGain(); master.gain.value = muted ? 0 : .9; master.connect(actx.destination);
+    SFX.forEach(async n => {
+      try {
+        const r = await fetch("sfx/" + n + ".mp3");
+        const ab = await r.arrayBuffer();
+        buffers[n] = await new Promise((res, rej) => actx.decodeAudioData(ab, res, rej));
+      } catch (e) { /* 音が無くても遊べる */ }
+    });
+  } catch (e) { actx = null; }
+}
+function play(n, rate = 1, vol = 1) {
+  if (!actx || !buffers[n]) return;
+  try {
+    const s = actx.createBufferSource(); s.buffer = buffers[n]; s.playbackRate.value = rate;
+    const g = actx.createGain(); g.gain.value = vol; s.connect(g); g.connect(master); s.start();
+  } catch (e) {}
+}
+function vibrate(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+
+// ================= パーティクル（画面に重ねる） =================
+const fx = $("#fx"), fg = fx.getContext("2d");
+const bgc = $("#bg"), bg = bgc.getContext("2d");
+let VW = 0, VH = 0, DPR = 1, SCALE = 1;
+const parts = [];
+const dust = Array.from({ length: 40 }, () => ({ x: Math.random(), y: Math.random(), s: rnd(1, 3.2), sp: rnd(.008, .03), ph: Math.random() * 6, d: rnd(.4, 1.6) }));
+const stars = Array.from({ length: 170 }, () => ({ x: Math.random(), y: Math.random() * .85, s: rnd(.4, 1.8), ph: Math.random() * 6, sp: rnd(.5, 2.5) }));
+const farRunes = Array.from({ length: 5 }, (_, i) => ({ x: rnd(.05, .95), y: rnd(.05, .55), r: rnd(.18, .38), a: rnd(.06, .14), dir: i % 2 ? 1 : -1 }));
+
+function resize() {
+  VW = innerWidth; VH = innerHeight; DPR = Math.min(2, devicePixelRatio || 1);
+  for (const c of [fx, bgc]) { c.width = VW * DPR; c.height = VH * DPR; }
+  SCALE = Math.min(VW / 420, VH / 840);
+}
+function centerOf(el) { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+function sparkles(p, n, color, rainbow, vmin, vmax, size) {
+  for (let i = 0; i < n && parts.length < 900; i++) {
+    const a = Math.random() * Math.PI * 2, v = rnd(vmin, vmax) * SCALE;
+    parts.push({ k: "s", x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 60 * SCALE, life: rnd(.6, 1.3), max: 1, size: size * rnd(.6, 1.4) * SCALE, color, rainbow, rot: Math.random() * 6, spin: rnd(-4, 4) });
+    parts[parts.length - 1].max = parts[parts.length - 1].life;
+  }
+}
+function confetti(p, n, vmin, vmax, dirX = 0, dirY = -1, spread = 1) {
+  for (let i = 0; i < n && parts.length < 900; i++) {
+    const a = Math.atan2(dirY, dirX) + rnd(-spread, spread), v = rnd(vmin, vmax) * SCALE;
+    const life = rnd(1.8, 2.8);
+    parts.push({ k: "c", x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 900 * SCALE, life, max: life, w: rnd(6, 11) * SCALE, h: rnd(3.5, 6) * SCALE, color: `hsl(${rnd(0, 360)},90%,62%)`, rot: Math.random() * 6, spin: rnd(-12, 12), flip: Math.random() * 6 });
+  }
+}
+function drawSpark(x, y, s, rot) {
+  fg.save(); fg.translate(x, y); fg.rotate(rot);
+  fg.beginPath();
+  for (let i = 0; i < 8; i++) { const r = i % 2 ? s * .18 : s; const a = i * Math.PI / 4; fg.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  fg.closePath(); fg.fill(); fg.restore();
+}
+function updateFx(dt) {
+  fg.setTransform(DPR, 0, 0, DPR, 0, 0);
+  fg.clearRect(0, 0, VW, VH);
+  // 手前のチリ
+  fg.globalCompositeOperation = "lighter";
+  for (const d of dust) {
+    d.y -= d.sp * dt * d.d; if (d.y < -.05) { d.y = 1.05; d.x = Math.random(); }
+    const x = d.x * VW + Math.sin(S.time * .6 + d.ph) * 12 - S.sway.y * 40 * d.d, y = d.y * VH + S.sway.x * 20 * d.d;
+    fg.fillStyle = `rgba(220,190,255,${.25 + .2 * Math.sin(S.time * 2 + d.ph)})`;
+    fg.beginPath(); fg.arc(x, y, d.s * d.d * SCALE, 0, Math.PI * 2); fg.fill();
+  }
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i];
+    p.life -= dt; if (p.life <= 0) { parts.splice(i, 1); continue; }
+    p.vy += p.g * dt; p.vx *= 1 - 1.3 * dt; p.vy *= 1 - 1.3 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.spin * dt;
+    const k = p.life / p.max, a = Math.min(1, k * 2.5);
+    if (p.k === "s") {
+      fg.globalCompositeOperation = "lighter";
+      fg.fillStyle = p.rainbow ? `hsla(${(S.time * 300 + i * 25) % 360},90%,70%,${a})` : p.color;
+      fg.globalAlpha = a; drawSpark(p.x, p.y, p.size * (.3 + .7 * k), p.rot); fg.globalAlpha = 1;
+    } else {
+      fg.globalCompositeOperation = "source-over";
+      p.flip += dt * 9;
+      fg.save(); fg.globalAlpha = a; fg.translate(p.x, p.y); fg.rotate(p.rot); fg.scale(1, Math.cos(p.flip));
+      fg.fillStyle = p.color; fg.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); fg.restore();
+    }
+  }
+  fg.globalCompositeOperation = "source-over";
+}
+function drawBg() {
+  bg.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const t = S.time;
+  const top = S.bgRainbow ? `hsl(${(t * 50) % 360},60%,8%)` : "#05030c";
+  const mid = S.bgRainbow ? `hsl(${(t * 50 + 60) % 360},65%,22%)` : "#2a1244";
+  const gr = bg.createLinearGradient(0, 0, 0, VH);
+  gr.addColorStop(0, top); gr.addColorStop(.5, mid); gr.addColorStop(1, "#07040f");
+  bg.fillStyle = gr; bg.fillRect(0, 0, VW, VH);
+  const px = -S.sway.y * 18, py = S.sway.x * 10;
+  for (const s of stars) {
+    bg.fillStyle = `rgba(230,220,255,${.35 + .35 * Math.sin(t * s.sp + s.ph)})`;
+    bg.beginPath(); bg.arc(s.x * VW + px * .3, s.y * VH + py * .3, s.s, 0, Math.PI * 2); bg.fill();
+  }
+  const m = Math.min(VW, VH);
+  for (const r of farRunes) {
+    bg.save(); bg.globalAlpha = r.a; bg.translate(r.x * VW + px * .6, r.y * VH + py * .6); bg.rotate(t * .05 * r.dir);
+    const sz = r.r * m * 2; bg.drawImage(T.circle, -sz / 2, -sz / 2, sz, sz); bg.restore();
+  }
+  // 霧
+  for (let i = 0; i < 4; i++) {
+    const x = (Math.sin(t * .05 + i * 2) * .3 + .5) * VW + px, y = (.45 + i * .1) * VH;
+    const rg = bg.createRadialGradient(x, y, 0, x, y, m * .7);
+    rg.addColorStop(0, "rgba(120,60,180,.14)"); rg.addColorStop(1, "rgba(120,60,180,0)");
+    bg.fillStyle = rg; bg.fillRect(0, 0, VW, VH);
+  }
+}
+
+// ================= 画面の更新 =================
+function setFlash(color, sec, rainbow) {
+  const f = $("#flash");
+  const t0 = performance.now();
+  const id = ++setFlash.id;
+  const step = now => {
+    if (id !== setFlash.id) return;
+    const k = Math.min(1, (now - t0) / 1000 / sec);
+    f.style.background = rainbow ? `hsl(${(now / 3) % 360},90%,75%)` : color;
+    f.style.opacity = (1 - k) * (1 - k) * (rainbow ? .85 : 1);
+    if (k < 1) requestAnimationFrame(step); else f.style.opacity = 0;
+  };
+  requestAnimationFrame(step);
+}
+setFlash.id = 0;
+function addShake(p, sec) { if (p > S.shake) { S.shake = p; S.shakeDecay = p / sec; } }
+function setDim(target, sec) { const from = S.dim; const id = ++setDim.id; return tween(sec, k => { if (id === setDim.id) S.dim = lerp(from, target, k); }); }
+setDim.id = 0;
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; S.time += dt;
+  // 視点の揺れ（指の位置でも少し動く → 奥行きが分かる）
+  S.sway.y = lerp(S.sway.y, Math.sin(S.time * .23) * 2.5 + (S.pointer.x - .5) * 9, dt * 2);
+  S.sway.x = lerp(S.sway.x, -4 + Math.sin(S.time * .31) * 1.2 - (S.pointer.y - .5) * 5, dt * 2);
+  let sx = 0, sy = 0;
+  if (S.shake > 0) { sx = rnd(-1, 1) * S.shake * .35; sy = rnd(-1, 1) * S.shake * .35; S.shake -= S.shakeDecay * dt; } else S.shake = 0;
+  $("#stage").style.transform = `translate(${sx}px,${sy}px) scale(${SCALE})`;
+  W3.world.style.transform = `rotateX(${S.sway.x}deg) rotateY(${S.sway.y}deg) rotateZ(${S.shake > 0 ? rnd(-1, 1) * S.shake * .02 : 0}deg)`;
+
+  // 足元の魔法陣
+  S.circleAngle += S.circleSpeed * dt;
+  W3.circle.style.transform = `translate3d(0,240px,20px) rotateX(90deg) rotateZ(${S.circleAngle}deg)`;
+  const hue = S.circleRainbow ? `hue-rotate(${(S.time * 200) % 360}deg) saturate(2)` : "none";
+  W3.circle.style.filter = hue; W3.circleGlow.style.filter = hue; W3.beam.style.filter = hue;
+  W3.circle.style.opacity = S.circleBright; W3.circleGlow.style.opacity = S.circleBright * .9; W3.beam.style.opacity = S.circleBright;
+
+  // 魔導書
+  const b = S.book;
+  if (S.state === "idle") {
+    b.x = 0; b.y = 10 + Math.sin(S.time * 1.4) * 9; b.z = 0;
+    b.rx = 6 + Math.sin(S.time * .9) * 3; b.ry = Math.sin(S.time * .45) * 26; b.rz = Math.sin(S.time * .7) * 2;
+    if (S.twitch > 0) { S.twitch -= dt; b.rx += rnd(-1, 1) * S.twitchAmp; b.ry += rnd(-1, 1) * S.twitchAmp; b.x += rnd(-1, 1) * S.twitchAmp * .6; }
+    if (S.tell > 0) {
+      S.tellTimer -= dt; if (S.tellTimer <= 0) tellEvent();
+      W3.leak.style.opacity = (S.tell === 2 ? .45 : .3) * (.6 + .4 * Math.sin(S.time * 3));
+      W3.leak.style.filter = S.tell === 2 ? `hue-rotate(${(S.time * 120) % 360}deg)` : "none";
+      if (S.tell === 2) { W3.aura.style.opacity = .1 + .07 * Math.sin(S.time * 2.5); W3.aura.style.filter = `hue-rotate(${(S.time * 80) % 360}deg) sepia(1) saturate(4)`; }
+    }
+  }
+  W3.book.style.transform = `translate3d(${b.x}px,${b.y}px,${b.z}px) rotateX(${b.rx}deg) rotateY(${b.ry}deg) rotateZ(${b.rz}deg)`;
+  W3.cover.style.transform = `translate3d(-98px,0,${BD / 2 + 4.5}px) rotateY(${-S.coverA}deg)`;
+  for (const p of W3.pages) p.el.style.transform = `translate3d(-92px,0,${p.z}px) rotateY(${-p.a}deg) rotateX(${p.bend || 0}deg)`;
+
+  // カード
+  for (let i = 0; i < S.cards.length; i++) {
+    const c = S.cards[i]; if (!c.el.isConnected) continue;
+    let tx = 0, ty = 0;
+    if (S.state === "showing" && i === S.cur) { tx = (S.pointer.y - .5) * 22; ty = (S.pointer.x - .5) * 30; }
+    c.tx = lerp(c.tx || 0, tx, dt * 6); c.ty = lerp(c.ty || 0, ty, dt * 6);
+    c.el.style.transform = `translate3d(${c.x + c.jx}px,${c.y + c.jy}px,${c.z}px) rotateX(${c.tx}deg) rotateY(${c.ty}deg) rotateY(${c.yaw + c.flip}deg) rotateZ(${c.roll}deg) scale(${c.s})`;
+  }
+  // 後光
+  S.raysA += clamp(S.raysT - S.raysA, -dt * 1.5, dt * 1.5);
+  const cc = S.cards[S.cur];
+  if (cc) W3.rays.style.transform = `translate3d(${cc.x}px,${cc.y}px,${cc.z - 30}px)`;
+  W3.rays.style.opacity = S.raysA;
+  W3.rays.style.setProperty("--ray", S.raysColor); W3.rays.style.setProperty("--ray2", S.raysColor2);
+  W3.rays.style.filter = S.raysRainbow ? `hue-rotate(${(S.time * 160) % 360}deg)` : "none";
+  W3.dim.style.opacity = S.dim;
+
+  drawBg();
+  updateFx(dt);
+  requestAnimationFrame(frame);
+}
+
+// ================= ゲームの流れ =================
+function rollRarity(rates) {
+  const total = rates.reduce((a, b) => a + b, 0); let x = Math.random() * total;
+  for (let i = 0; i < rates.length; i++) { if (rates[i] <= 0) continue; if (x < rates[i]) return i; x -= rates[i]; }
+  return 2;
+}
+function pickCard(r) { const list = ALL.filter(d => d.r === r); return list[Math.floor(Math.random() * list.length)]; }
+
+function rollPack() {
+  let rarities;
+  if (location.hash === "#god") rarities = [0, 2, 3, 4, 5];
+  else rarities = [0, 1, 2, 3].map(() => rollRarity(NORMAL)).concat([rollRarity(RARESLOT)]);
+  return rarities.map(pickCard).sort((a, b) => a.r - b.r);
+}
+// 1冊 or 10連 のまとまり
+function startSession(total) {
+  S.session = { total, done: 0, cards: [] };
+  S.newIds = new Set();
+  newPack();
+  if (total > 1) {
+    const tok = S.token;
+    S.state = "between"; hint("");
+    setTimeout(() => { if (tok === S.token && S.state === "between") openBook(); }, 450 * TS());
+  }
+}
+function newPack() {
+  S.token++;
+  for (const c of S.cards) c.el.remove();
+  S.cards = []; S.cur = 0;
+  $("#summary").classList.remove("on");
+  $("#banner").className = ""; $("#banner").textContent = "";
+  S.pack = rollPack();
+  const best = S.pack[S.pack.length - 1].r;
+  S.tell = best === 5 ? 2 : best === 4 ? 1 : 0;
+  S.tellTimer = rnd(1.2, 2.2);
+  S.coverA = 0; W3.pages.forEach(p => { p.a = 0; p.bend = 0; });
+  W3.pageGlow.style.opacity = 0; W3.leak.style.opacity = 0; W3.aura.style.opacity = 0; W3.gem.style.opacity = 0;
+  S.circleSpeed = 12; S.circleBright = .65; S.circleRainbow = false;
+  S.raysT = 0; S.raysA = 0; S.raysRainbow = false; S.bgRainbow = false; S.dim = 0; setDim.id++;
+  S.state = "idle";
+  hint("魔導書をタップして開く");
+  refreshStats();
+}
+function hint(t) { $("#hint").textContent = t; }
+
+function tellEvent() {
+  const p = centerOf(W3.leak);
+  if (S.tell === 1) {
+    S.twitch = .18; S.twitchAmp = 3;
+    sparkles({ x: p.x, y: p.y + rnd(-60, 60) * SCALE }, 4, "#ffd36b", false, 20, 70, 6);
+    play("tell_glint", 1, .5);
+    S.tellTimer = rnd(2.2, 3.6);
+  } else {
+    S.twitch = .3; S.twitchAmp = 6;
+    sparkles({ x: p.x, y: p.y + rnd(-60, 60) * SCALE }, 8, "#fff", true, 30, 100, 7);
+    play("heartbeat", 1, .45);
+    const tok = S.token;
+    W3.gem.style.opacity = .9; W3.gem.style.filter = `hue-rotate(${rnd(0, 360)}deg)`;
+    S.circleRainbow = true;
+    setTimeout(() => { if (tok === S.token && S.state === "idle") { W3.gem.style.opacity = 0; S.circleRainbow = false; } }, 380);
+    S.tellTimer = rnd(1.3, 2.2);
+  }
+}
+
+async function openBook() {
+  const tok = S.token; S.state = "opening"; hint("");
+  const b = S.book;
+  const from = { ...b };
+  S.circleSpeed = 70; S.circleBright = 1;
+  play("whoosh", .8, .6);
+  await tween(.45, k => { const e = ease(k); b.x = lerp(from.x, 0, e); b.y = lerp(from.y, -10, e); b.z = lerp(from.z, 50, e); b.rx = lerp(from.rx, 0, e); b.ry = lerp(from.ry, 0, e); b.rz = lerp(from.rz, 0, e); });
+  if (tok !== S.token) return;
+
+  // ため
+  const charge = S.tell === 2 ? 1.4 : S.tell === 1 ? .8 : .35;
+  const amp = S.tell === 2 ? 5 : S.tell === 1 ? 3 : 1.2;
+  if (S.tell === 2) { setDim(.6, .6); play("charge_mythic", 1, .9); S.circleRainbow = true; }
+  else if (S.tell === 1) play("charge_ur", 1.25, .7);
+  await tween(charge, k => {
+    b.x = rnd(-1, 1) * amp * k; b.y = -10 + rnd(-1, 1) * amp * k; b.rx = rnd(-1, 1) * amp * k; b.ry = rnd(-1, 1) * amp * k;
+    if (S.tell) { W3.leak.style.opacity = .3 + .7 * k; }
+  });
+  if (tok !== S.token) return;
+  b.x = 0; b.y = -10; b.rx = 0; b.ry = 0;
+
+  // 開く
+  play(["book_open", "book_open_gold", "book_open_rainbow"][S.tell]);
+  addShake(S.tell === 2 ? 30 : S.tell === 1 ? 14 : 6, .5);
+  tween(.65, k => { const e = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2); S.coverA = 172 * e; });
+  setTimeout(() => {
+    if (tok !== S.token) return;
+    play("page_flutter", 1, .9);
+    W3.pages.forEach((p, i) => setTimeout(() => tween(.38, k => { const e = ease(k); p.a = (165 - i * 2) * e; p.bend = -Math.sin(e * Math.PI) * 10; }), i * 70));
+  }, 150);
+
+  // 光があふれる
+  const gp = centerOf(W3.pageGlow);
+  if (S.tell === 2) { setFlash("#fff", 1.0, true); sparkles(gp, 90, "#fff", true, 120, 520, 9); vibrate([60, 40, 120]); }
+  else if (S.tell === 1) { setFlash("rgba(255,215,110,.7)", .5); sparkles(gp, 45, "#ffd36b", false, 90, 420, 8); }
+  else sparkles(gp, 20, "#d9c4ff", false, 60, 280, 7);
+  W3.leak.style.opacity = 0; W3.aura.style.opacity = 0;
+  const glowFilter = S.tell === 2 ? "rainbow" : S.tell === 1 ? "sepia(1) saturate(3) hue-rotate(-10deg)" : "sepia(.6) saturate(2) hue-rotate(220deg)";
+  tween(1.2, k => {
+    const s = lerp(.4, 2.6, Math.sqrt(Math.min(1, k * 1.6)));
+    W3.pageGlow.style.transform = `translate3d(2px,0,${BD / 2 + 4}px) scale(${s})`;
+    W3.pageGlow.style.opacity = lerp(1, .45, k);
+    W3.pageGlow.style.filter = glowFilter === "rainbow" ? `sepia(1) saturate(5) hue-rotate(${(S.time * 300) % 360}deg)` : glowFilter;
+  });
+  await sleep(S.tell === 2 ? 800 : 450);
+  if (tok !== S.token) return;
+
+  // カードが飛び出す
+  buildCards();
+  const n = S.cards.length;
+  for (let i = 0; i < n; i++) flyOut(S.cards[i], i * 170, i, tok);
+  await sleep((n - 1) * 170 + 820);
+  if (tok !== S.token) return;
+
+  // 魔導書は奥へ下がる
+  const f2 = { ...b };
+  tween(.6, k => { const e = ease(k); b.y = lerp(f2.y, 80, e); b.z = lerp(f2.z, -170, e); b.rx = lerp(f2.rx, 24, e); });
+  S.circleSpeed = 20; S.circleBright = .75;
+  if (S.tell !== 2) S.circleRainbow = false;
+  setDim(S.tell === 2 ? .25 : 0, .5);
+  await sleep(300);
+  if (tok !== S.token) return;
+  S.state = "stack";
+  stackHint();
+}
+
+const STACK = { x: 0, y: -30, z: 210 };
+const SHOW = { x: 0, y: -40, z: 330 };
+const slot = d => ({ x: STACK.x + d * 4, y: STACK.y + d * 4, z: STACK.z - d * 9 });
+
+function buildCards() {
+  S.cards = S.pack.map((def, i) => {
+    const el = makeCardEl(def, false);
+    W3.cards.appendChild(el);
+    const s = slot(i);
+    return { def, el, faces: [...el.querySelectorAll(".cf")], x: s.x, y: s.y, z: s.z, jx: 0, jy: 0, yaw: 0, flip: 0, roll: 0, s: 1, revealed: false };
+  });
+  S.cards.forEach(c => setCardAlpha(c, 0));
+}
+function setCardAlpha(c, a) { c.faces.forEach(f => f.style.opacity = a); const g = c.el.querySelector(".cglow"); if (g) g.style.opacity = a; }
+
+function makeCardEl(def, revealed) {
+  const el = div("card r" + def.r + (revealed ? " revealed" : ""));
+  el.style.setProperty("--rc", RC[def.r]);
+  const gold = def.r >= 3;
+  const mythic = def.r === 5;
+  el.innerHTML =
+    (gold ? '<div class="cglow"></div>' : "") +
+    `<div class="cf back ${gold ? "gold shine" : ""}"><div class="mt t">MIRACLE</div><div class="ring">${STAR_SVG}</div><div class="mt b">MIRACLE</div></div>` +
+    `<div class="cf front">` +
+      (mythic ? `<div class="rbf rainbow"></div>` : "") +
+      `<div class="inner"></div>` +
+      `<div class="lb">${RS[def.r]}</div><div class="st">${"★".repeat(def.r + 1)}</div>` +
+      `<div class="art" style="background-image:url(art/art_${def.id}.webp)"></div>` +
+      `<div class="nm"></div><div class="rj">${RJ[def.r]}</div>` +
+      (def.r >= 3 ? `<div class="holo" style="opacity:${[0, 0, 0, .35, .55, .7][def.r]}"></div>` : "") +
+    `</div>`;
+  el.querySelector(".nm").textContent = def.name;
+  if (mythic) { el.querySelector(".lb").style.color = "#fff"; el.querySelector(".rj").style.color = "#fff"; }
+  return el;
+}
+
+async function flyOut(c, delay, depth, tok) {
+  await sleep(delay); if (tok !== S.token) return;
+  play("card_fly", rnd(.9, 1.15), .7);
+  // 本のページから出て、横へ大きく弧を描き、すでに置かれたカードの「後ろ」から自分の場所に収まる。
+  // 縦軸の回転（前後に厚みが出る回転）はせず、画面内の回転だけにするので、他のカードにめり込まない。
+  const b = S.book;
+  const start = { x: 2, y: b.y, z: b.z + BD / 2 + 10 };
+  const end = slot(depth);
+  const side = depth % 2 ? -1 : 1;
+  const out = { x: side * (150 + depth * 12), y: -250 - depth * 10, z: end.z - 70 };   // 横に出るところ
+  const back = { x: end.x + side * 30, y: end.y - 40, z: end.z - 50 };                // 真後ろに回り込むところ
+  const rolls = side * 360;
+  await tween(.75, k => {
+    let p;
+    if (k < .55) {   // 本 → 横の高いところ
+      const e = 1 - Math.pow(1 - k / .55, 2);
+      p = { x: lerp(start.x, out.x, e), y: lerp(start.y, out.y, e) - Math.sin(e * Math.PI) * 40, z: lerp(start.z, out.z, e) };
+    } else {         // 横 → 自分の場所の後ろ → 前へ少しだけ進んで収まる
+      const e = ease((k - .55) / .45);
+      const q = e < .75 ? e / .75 : 1;
+      p = { x: lerp(out.x, back.x, q), y: lerp(out.y, back.y, q), z: lerp(out.z, back.z, q) };
+      if (e >= .75) { const r = (e - .75) / .25; p = { x: lerp(back.x, end.x, r), y: lerp(back.y, end.y, r), z: lerp(back.z, end.z, r) }; }
+    }
+    c.x = p.x; c.y = p.y; c.z = p.z;
+    c.yaw = 0;
+    c.roll = rolls * (1 - ease(k));
+    c.s = lerp(.25, 1, Math.min(1, k * 1.4));
+    setCardAlpha(c, Math.min(1, k * 5));
+  });
+  if (tok !== S.token) return;
+  c.x = end.x; c.y = end.y; c.z = end.z; c.yaw = 0; c.roll = 0; c.s = 1;
+  sparkles(centerOf(c.el), 6, c.def.r >= 3 ? "#ffd36b" : "#d9c4ff", false, 30, 120, 5);
+}
+
+function stackHint() {
+  const c = S.cards[S.cur];
+  hint(c.def.r >= 3 ? `金色に光ってる…！ タップでめくる（${S.cur + 1}/${S.cards.length}）` : `タップでめくる（${S.cur + 1}/${S.cards.length}）`);
+}
+
+async function moveCard(c, to, sec, toS) {
+  const f = { x: c.x, y: c.y, z: c.z, s: c.s };
+  await tween(sec, k => { const e = ease(k); c.x = lerp(f.x, to.x, e); c.y = lerp(f.y, to.y, e); c.z = lerp(f.z, to.z, e); c.s = lerp(f.s, toS, e); });
+}
+async function shakeCard(c, sec, amp) {
+  await tween(sec, k => { c.jx = rnd(-1, 1) * amp * k; c.jy = rnd(-1, 1) * amp * k; c.roll = rnd(-1, 1) * amp * .5 * k; });
+  c.jx = c.jy = c.roll = 0;
+}
+async function pulseCard(c, peak, sec) { const b = c.s; await tween(sec, k => { c.s = lerp(b, peak, Math.sin(k * Math.PI)); }); c.s = b; }
+
+function banner(text, color, size, rainbow) {
+  const bn = $("#banner");
+  bn.className = ""; void bn.offsetWidth;
+  bn.textContent = text; bn.style.color = color; bn.style.fontSize = size + "px";
+  bn.className = "show" + (rainbow ? " rainbow" : "");
+}
+
+async function revealTop() {
+  const tok = S.token; S.state = "revealing"; hint("");
+  const c = S.cards[S.cur]; const r = c.def.r;
+  await moveCard(c, SHOW, .25, 1.06);
+  if (tok !== S.token) return;
+
+  if (r === 3) {
+    play("charge_sr", 1, .7);
+    await shakeCard(c, .55, 3);
+  } else if (r === 4) {
+    play("charge_ur", 1, .9);
+    setDim(.5, .3); S.raysColor = "rgba(255,210,90,.9)"; S.raysColor2 = "rgba(210,130,255,.9)"; S.raysT = .35;
+    await moveCard(c, SHOW, .2, 1.14);
+    await shakeCard(c, 1.1, 6);
+  } else if (r === 5) {
+    setDim(.92, .5); S.circleRainbow = true;
+    await sleep(500);
+    for (let i = 0; i < 3; i++) {
+      if (tok !== S.token) return;
+      play("heartbeat", 1, 1); addShake(6 + i * 4, .25); vibrate(40);
+      await pulseCard(c, 1.14 + i * .05, .3);
+      await sleep(300 - i * 50);
+    }
+    c.el.querySelector(".back").classList.add("rainbow");
+    S.raysRainbow = true; S.raysColor = "rgba(255,255,255,.9)"; S.raysColor2 = "rgba(255,255,255,.9)"; S.raysT = .5;
+    play("charge_mythic", 1, 1); vibrate(200);
+    await shakeCard(c, 1.4, 10);
+    setFlash("#fff", .35);
+  }
+  if (tok !== S.token) return;
+
+  // くるっと裏返す
+  play("card_flip", 1, .8);
+  const dur = [.22, .22, .26, .32, .4, .5][r];
+  await tween(dur, k => { c.flip = 180 * ease(k); if (!c.revealed && c.flip >= 90) { c.revealed = true; c.el.classList.add("revealed"); } });
+  c.flip = 180; c.revealed = true; c.el.classList.add("revealed");
+  if (tok !== S.token) return;
+
+  const p = centerOf(c.el);
+  play(["reveal_c", "reveal_uc", "reveal_r", "reveal_sr", "reveal_ur", "reveal_mythic"][r]);
+  if (r === 1) sparkles(p, 12, RC[1], false, 60, 200, 6);
+  if (r === 2) { S.raysColor = S.raysColor2 = "rgba(110,170,255,.85)"; S.raysT = .3; setFlash("rgba(100,150,255,.25)", .3); sparkles(p, 30, "#9cc4ff", false, 80, 300, 7); addShake(6, .25); }
+  if (r === 3) { S.raysColor = S.raysColor2 = "rgba(255,210,90,.9)"; S.raysT = .65; setFlash("rgba(255,215,110,.5)", .45); sparkles(p, 60, "#ffd36b", false, 100, 420, 8); confetti(p, 50, 250, 650); addShake(15, .5); vibrate(80); banner("SUPER RARE", "#ffd36b", 38); }
+  if (r === 4) { S.raysT = .95; setFlash("#fff", .7); sparkles(p, 90, "#f2c6ff", false, 120, 560, 9); confetti(p, 150, 300, 850, 0, -1, 1.4); addShake(35, 1); vibrate([100, 50, 150]); setDim(.35, .5); banner("ULTRA RARE!!", "#d68bff", 42); }
+  if (r === 5) {
+    S.bgRainbow = true; S.raysRainbow = true; S.raysT = 1;
+    setFlash("#fff", 1.6, true); sparkles(p, 140, "#fff", true, 120, 680, 10); confetti(p, 200, 350, 1000, 0, -1, 1.6);
+    fountain(3.5, tok); addShake(60, 2.2); vibrate([150, 60, 150, 60, 300]); setDim(.2, .8);
+    banner("MYTHIC!!!", "#ffffff", 50, true);
+  }
+  pulseCard(c, r >= 3 ? 1.22 : 1.12, .25).then(() => { c.s = 1.06; });
+
+  dex.counts[c.def.id] = (dex.counts[c.def.id] || 0) + 1;
+  await sleep(250 + r * 120);
+  if (tok !== S.token) return;
+  if (r === 5) {
+    await sleep(700);
+    if (tok !== S.token) return;
+    S.state = "cutin";
+    await showCutin(c.def);
+    if (tok !== S.token) return;
+  }
+  S.state = "showing";
+  hint(S.cur >= S.cards.length - 1 ? "タップで結果へ" : "タップで次のカードへ");
+}
+
+async function fountain(sec, tok) {
+  const t0 = performance.now();
+  while ((performance.now() - t0) / 1000 < sec && tok === S.token) {
+    confetti({ x: VW * .02, y: VH }, 8, 700, 1100, .45, -1, .25);
+    confetti({ x: VW * .98, y: VH }, 8, 700, 1100, -.45, -1, .25);
+    await sleep(70);
+  }
+}
+
+async function dismissTop() {
+  const tok = S.token; S.state = "revealing";
+  const c = S.cards[S.cur];
+  play("whoosh", 1, .6);
+  S.raysT = 0; S.bgRainbow = false;
+  const lastMythic = S.pack[S.pack.length - 1].r === 5 && S.cur < S.cards.length - 1;
+  if (!lastMythic) S.circleRainbow = false;
+  setDim(0, .3);
+  $("#banner").className = "";
+  const f = { x: c.x, y: c.y, z: c.z };
+  await tween(.35, k => { const e = k * k; c.x = lerp(f.x, f.x - 520, e); c.y = lerp(f.y, f.y - 160, e); c.z = lerp(f.z, f.z - 200, e); c.yaw = 70 * k; c.roll = 25 * k; setCardAlpha(c, 1 - k); });
+  c.el.remove();
+  S.raysRainbow = false;
+  S.cur++;
+  if (tok !== S.token) return;
+  if (S.cur >= S.cards.length) { showSummary(); return; }
+  const froms = S.cards.map(x => ({ x: x.x, y: x.y, z: x.z }));
+  await tween(.22, k => { const e = ease(k); for (let j = S.cur; j < S.cards.length; j++) { const t = slot(j - S.cur); S.cards[j].x = lerp(froms[j].x, t.x, e); S.cards[j].y = lerp(froms[j].y, t.y, e); S.cards[j].z = lerp(froms[j].z, t.z, e); } });
+  if (tok !== S.token) return;
+  S.state = "stack"; stackHint();
+}
+
+function showSummary() { packDone(); }
+function packDone() {
+  const sess = S.session;
+  dex.packs = (dex.packs || 0) + 1;
+  sess.done++;
+  sess.cards.push(...S.pack);
+  saveDex();
+  refreshStats();
+  if (sess.done < sess.total) {
+    newPack();
+    S.state = "between"; hint("");
+    const tok = S.token;
+    setTimeout(() => { if (tok === S.token && S.state === "between") openBook(); }, 650 * TS());
+  } else showResults();
+}
+
+// 残りをぜんぶ飛ばして結果へ（ミシックだけは全画面演出を見せる）
+async function skipAll() {
+  if (!["opening", "stack", "revealing", "showing", "between"].includes(S.state)) return;
+  const sess = S.session;
+  const between = S.state === "between";
+  const revealedN = between ? 0 : S.cards.filter(c => c.revealed).length;
+  const current = between ? [] : S.pack.slice();
+  const fresh = current.slice(revealedN);
+  const leftPacks = sess.total - sess.done - (between ? 0 : 1);
+  for (let i = 0; i < leftPacks; i++) { const p = rollPack(); current.push(...p); fresh.push(...p); }
+  for (const d of fresh) { if (!(dex.counts[d.id] > 0)) S.newIds.add(d.id); dex.counts[d.id] = (dex.counts[d.id] || 0) + 1; }
+  dex.packs = (dex.packs || 0) + (between ? 0 : 1) + leftPacks;
+  sess.cards.push(...current);
+  sess.done = sess.total;
+  saveDex();
+  play("whoosh", 1.3, .6);
+  newPack();                     // 画面を片付ける（このパックは使わない）
+  S.state = "skipping"; hint("");
+  const tok = S.token;
+  const myth = fresh.filter(d => d.r === 5);
+  for (const d of myth) { if (tok !== S.token) return; await showCutin(d); }
+  if (tok !== S.token) return;
+  showResults();
+}
+
+function showResults() {
+  S.state = "summary"; hint("");
+  refreshStats();
+  const sess = S.session, cards = sess.cards.slice(), multi = sess.total > 1;
+  const sm = $("#summary"); sm.innerHTML = ""; sm.classList.toggle("multi", multi);
+  const best = Math.max(...cards.map(d => d.r));
+  const h = div("", sm); h.innerHTML = `<h2>${multi ? sess.total + "連の" : "今回の"}最高レア：<span style="color:${RC[best]}">${RJ[best]}</span></h2>`;
+  if (best === 5) h.querySelector("span").className = "rainbow";
+  let g;
+  if (multi) {
+    const tally = div("tally", sm);
+    tally.innerHTML = [5, 4, 3, 2, 1, 0].map(r => `<b style="color:${RC[r]}" class="${r === 5 ? "rainbow" : ""}">${RS[r]}×${cards.filter(d => d.r === r).length}</b>`).join("");
+    cards.sort((x, y) => y.r - x.r || x.i - y.i);
+    g = div("gridN", sm);
+  } else g = div("grid5", sm);
+  const shownNew = new Set();
+  cards.forEach((def, i) => {
+    const m = div("mini pop", g); m.style.animationDelay = (multi ? Math.min(i, 30) * .035 : i * .12) + "s";
+    m.appendChild(makeCardEl(def, true));
+    if (S.newIds.has(def.id) && !shownNew.has(def.id)) { shownNew.add(def.id); div("newtag", m, "NEW!"); }
+    if (i < 12) setTimeout(() => play("button", 1 + def.r * .12, .5), i * (multi ? 60 : 120));
+  });
+  const row = div("row", sm);
+  const again = document.createElement("button"); again.className = "btn big"; again.textContent = "1冊開く"; row.appendChild(again);
+  const ten = document.createElement("button"); ten.className = "btn big"; ten.style.background = "linear-gradient(180deg,#d9a43a,#8a5a12)"; ten.textContent = "10連開封"; row.appendChild(ten);
+  const toDex = document.createElement("button"); toDex.className = "btn sub"; toDex.textContent = "📖 図鑑を見る"; row.appendChild(toDex);
+  again.onclick = e => { e.stopPropagation(); play("button"); startSession(1); };
+  ten.onclick = e => { e.stopPropagation(); play("button"); startSession(10); };
+  toDex.onclick = e => { e.stopPropagation(); play("button"); openDex(); };
+  div("rates", sm, "排出率　C 60% / UC 25% / R 10% / SR 3.8% / UR 1% / ミシック 0.2%<br>5枚目はレア以上確定（R 75% / SR 18% / UR 5.5% / ミシック 1.5%）");
+  sm.classList.add("on");
+  sm.scrollTop = 0;
+}
+
+// ================= ミシックの全画面演出 =================
+function showCutin(def) {
+  return new Promise(res => {
+    const ov = $("#cutin");
+    ov.innerHTML =
+      `<div class="cglow2"></div><div class="cbg"></div>` +
+      `<div class="ctitle">MYTHIC</div>` +
+      `<div class="cwrap"><div class="ctilt"><div class="cbig"><div class="rbf rainbow"></div>` +
+        `<div class="cmedia"><img class="still" alt="" src="art/art_${def.id}.webp"><video class="mov" muted loop playsinline preload="auto"></video><div class="cmist"></div></div>` +
+        `<div class="cshine"></div><div class="clb">MYTHIC</div><div class="cname"></div><div class="crar">★★★★★★　ミシック</div>` +
+      `</div></div></div>` +
+      `<div class="ctap">タップで閉じる</div>`;
+    ov.querySelector(".cname").textContent = def.name;
+    const media = ov.querySelector(".cmedia");
+    for (let i = 0; i < 26; i++) {
+      const m = document.createElement("div"); m.className = "mote";
+      const sz = rnd(3, 8);
+      m.style.cssText = `left:${rnd(0, 100)}%;width:${sz}px;height:${sz}px;--dx:${rnd(-40, 40)}px;animation-duration:${rnd(3.5, 7)}s;animation-delay:${rnd(0, 6)}s`;
+      media.insertBefore(m, media.querySelector(".cmist"));
+    }
+    // 動くイラスト（art/anim_<id>.mp4）があればそれを再生。なければ止め絵をゆっくり動かす。
+    const v = ov.querySelector(".mov");
+    v.oncanplay = () => { v.classList.add("on"); v.play().catch(() => {}); setTimeout(() => { const st = ov.querySelector(".still"); if (st) st.classList.add("hide"); }, 500); };
+    v.onerror = () => {};
+    v.src = `art/anim_${def.id}.mp4`;
+    ov.classList.add("on");
+    play("reveal_mythic", 1, .9); setFlash("#fff", .9, true); vibrate([80, 40, 160]);
+    const tilt = ov.querySelector(".ctilt");
+    ov.onpointermove = e => { tilt.style.transform = `rotateX(${(e.clientY / VH - .5) * -16}deg) rotateY(${(e.clientX / VW - .5) * 20}deg)`; };
+    let ready = false;
+    setTimeout(() => { ready = true; const t = ov.querySelector(".ctap"); if (t) t.classList.add("on"); }, 1200 * TS());
+    ov.onpointerup = e => {
+      e.stopPropagation();
+      if (!ready) return;
+      ov.onpointerup = null; ov.onpointermove = null;
+      try { v.pause(); v.removeAttribute("src"); v.load(); } catch (err) {}
+      ov.classList.remove("on"); ov.innerHTML = "";
+      play("whoosh", 1, .5);
+      res();
+    };
+  });
+}
+
+function refreshStats() {
+  const owned = ALL.filter(d => dex.counts[d.id] > 0).length;
+  $("#stats").textContent = `開封 ${dex.packs || 0} 冊 ／ 図鑑 ${owned}/${ALL.length}`;
+}
+
+// ================= 図鑑 =================
+function openDex() {
+  const dx = $("#dex"); dx.innerHTML = "";
+  const owned = ALL.filter(d => dex.counts[d.id] > 0).length;
+  const head = div("head", dx);
+  head.innerHTML = `<h2>📖 カード図鑑</h2>`;
+  const close = document.createElement("button"); close.className = "btn"; close.textContent = "✕ 閉じる"; head.appendChild(close);
+  close.onclick = e => { e.stopPropagation(); play("button"); dx.classList.remove("on"); };
+  div("", dx, `<div style="font-size:13px;opacity:.85">収集率 ${owned} / ${ALL.length}（${Math.round(owned / ALL.length * 100)}%）</div>`);
+  div("bar", dx, `<i style="width:${owned / ALL.length * 100}%"></i>`);
+  for (let r = 5; r >= 0; r--) {
+    const list = ALL.filter(d => d.r === r);
+    const have = list.filter(d => dex.counts[d.id] > 0).length;
+    const sec = div("sec", dx);
+    sec.innerHTML = `<h3><span style="color:${RC[r]}" class="${r === 5 ? "rainbow" : ""}">${RJ[r]}（${RS[r]}）</span><span style="opacity:.8">${have} / ${list.length}${have === list.length ? " ✨COMPLETE" : ""}</span></h3>`;
+    const grid = div("dgrid", sec);
+    for (const d of list) {
+      const s = div("slot mini", grid);
+      if (dex.counts[d.id] > 0) {
+        s.appendChild(makeCardEl(d, true));
+        div("cnt", s, "×" + dex.counts[d.id]);
+        s.onclick = e => { e.stopPropagation(); play("button"); openDetail(d); };
+      } else {
+        const u = div("unk", s, "?"); u.style.borderColor = RC[d.r]; u.style.color = RC[d.r];
+      }
+    }
+  }
+  dx.classList.add("on");
+  dx.scrollTop = 0;
+}
+function openDetail(d) {
+  const dt = $("#detail"); dt.innerHTML = "";
+  const big = div("big", dt);
+  const el = makeCardEl(d, true); el.style.transform = "scale(1.5)"; big.appendChild(el);
+  div("info", dt, `<b></b><span style="color:${RC[d.r]}">${RJ[d.r]}</span>　所持数 ×${dex.counts[d.id] || 0}`).querySelector("b").textContent = d.name;
+  const close = document.createElement("button"); close.className = "btn"; close.textContent = "✕ 閉じる"; dt.appendChild(close);
+  close.onclick = e => { e.stopPropagation(); play("button"); dt.classList.remove("on"); };
+  const tilt = ev => {
+    const rx = (ev.clientY / VH - .5) * -24, ry = (ev.clientX / VW - .5) * 30;
+    el.style.transform = `scale(1.5) rotateX(${rx}deg) rotateY(${ry}deg)`;
+  };
+  dt.onpointermove = tilt;
+  dt.classList.add("on");
+  if (d.r >= 3) play(["", "", "", "reveal_r", "reveal_r", "reveal_sr"][d.r], 1.2, .4);
+}
+
+// ================= 保存（図鑑） =================
+let dexRef = null;
+function saveLocal() { try { localStorage.setItem("grimoire_dex", JSON.stringify(dex)); } catch (e) {} }
+let saving = Promise.resolve();
+function saveDex() {
+  saveLocal();
+  if (!dexRef) return;
+  const body = JSON.parse(JSON.stringify(dex));
+  saving = saving.then(() => dexRef.set(body)).catch(() => {});
+}
+function mergeDex(other) {
+  if (!other || typeof other !== "object") return;
+  const oc = other.counts || {};
+  for (const k of Object.keys(oc)) if (byId[k]) dex.counts[k] = Math.max(dex.counts[k] || 0, Number(oc[k]) || 0);
+  dex.packs = Math.max(dex.packs || 0, Number(other.packs) || 0);
+}
+async function loadDex() {
+  try { const ls = localStorage.getItem("grimoire_dex"); if (ls) mergeDex(JSON.parse(ls)); } catch (e) {}
+  refreshStats();
+  try {
+    if (!window.claude || typeof window.claude.use !== "function") return;
+    const [user, db] = await Promise.all([window.claude.use("user"), window.claude.use("db")]);
+    if (!user || !db) return;
+    const id = await user.id();
+    if (!id) return;
+    dexRef = db.doc("data/users/" + id + "/dex");
+    const timer = new Promise(res => setTimeout(() => res(null), 10000));
+    const snap = await Promise.race([dexRef.get(), timer]);
+    if (snap && snap.exists) mergeDex(snap.data());
+    refreshStats();
+  } catch (e) { dexRef = null; }
+}
+
+// ================= 入力 =================
+function onTap() {
+  initAudio();
+  if (S.state === "idle") openBook();
+  else if (S.state === "stack") revealTop();
+  else if (S.state === "showing") dismissTop();
+}
+function setup() {
+  makeTextures();
+  buildWorld();
+  resize();
+  addEventListener("resize", resize);
+  loadMuted();
+  $("#muteBtn").textContent = muted ? "🔇" : "🔊";
+  const app = $("#app");
+  app.addEventListener("pointermove", e => { S.pointer.x = e.clientX / VW; S.pointer.y = e.clientY / VH; });
+  app.addEventListener("pointerdown", e => { S.pointer.x = e.clientX / VW; S.pointer.y = e.clientY / VH; initAudio(); });
+  app.addEventListener("pointerup", e => {
+    if (e.target.closest("button, .overlay, #cutin")) return;
+    onTap();
+  });
+  $("#dexBtn").addEventListener("click", e => { e.stopPropagation(); initAudio(); play("button"); openDex(); });
+  $("#muteBtn").addEventListener("click", e => {
+    e.stopPropagation(); initAudio(); muted = !muted;
+    if (master) master.gain.value = muted ? 0 : .9;
+    $("#muteBtn").textContent = muted ? "🔇" : "🔊";
+    try { localStorage.setItem("grimoire_muted", muted ? "1" : "0"); } catch (err) {}
+  });
+  $("#skipBtn").addEventListener("click", e => { e.stopPropagation(); initAudio(); skipAll(); });
+  $("#m1").addEventListener("click", e => { e.stopPropagation(); initAudio(); play("button"); if (S.state === "idle") openBook(); });
+  $("#m10").addEventListener("click", e => { e.stopPropagation(); initAudio(); play("button"); if (S.state === "idle") startSession(10); });
+  startSession(1);
+  loadDex();
+  setInterval(updateUI, 100);
+  requestAnimationFrame(t => { last = t; frame(t); });
+}
+// 新しく手に入れたカードに NEW! を付けるため、めくる前の所持状況を覚えておく
+const _reveal = revealTop;
+revealTop = async function () {
+  const c = S.cards[S.cur];
+  if (c && !(dex.counts[c.def.id] > 0)) S.newIds.add(c.def.id);
+  return _reveal();
+};
+function updateUI() {
+  const st = S.state, sess = S.session || { total: 1, done: 0 };
+  // 画面を覆うものが出ている間は、後ろの3D空間を描かない（スマホのメモリ対策）
+  const covered = $("#summary").classList.contains("on") || $("#dex").classList.contains("on") || $("#cutin").classList.contains("on");
+  const vis = covered ? "hidden" : "";
+  if ($("#stage").style.visibility !== vis) $("#stage").style.visibility = vis;
+  const show = (el, on, disp) => { const want = on ? disp : "none"; if (el.style.display !== want) el.style.display = want; };
+  show($("#skipBtn"), ["opening", "stack", "revealing", "showing", "between"].includes(st), "block");
+  show($("#modes"), st === "idle", "flex");
+  const pr = $("#prog");
+  const onP = sess.total > 1 && !["summary", "skipping"].includes(st);
+  show(pr, onP, "block");
+  if (onP) { const t = `10連　${Math.min(sess.done + 1, sess.total)} / ${sess.total} 冊目`; if (pr.textContent !== t) pr.textContent = t; }
+}
+setup();
+</script>
+</body>
+</html>
