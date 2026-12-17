@@ -1,8 +1,5 @@
-// 12月20日、ゲーム本体と配布ZIPを配置してから true に変更します。
-const RELEASED = false;
-if (RELEASED) {
-  document.querySelectorAll('[data-trial-date]').forEach(el => el.textContent = '体験版 公開中');
-}
+// Windows版のzipを GitHub Releases（タグ v0.1）に置いてから true に変更します。
+const DOWNLOAD_READY = false;
 // 公開時のリンクはここで変更します。
 const links = {
   play: 'play/index.html',
@@ -11,7 +8,7 @@ const links = {
   scan: ''
 };
 for (const [key, url] of Object.entries(links)) {
-  if (!url || (!RELEASED && (key === 'play' || key === 'download'))) continue;
+  if (!url || (!DOWNLOAD_READY && key === 'download')) continue;
   document.querySelectorAll('[data-' + key + ']').forEach(a => {
     a.removeAttribute('aria-disabled');
     a.removeAttribute('role');
