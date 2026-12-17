@@ -1,9 +1,9 @@
-// Windows版のzipを GitHub Releases（タグ v0.1）に置いてから true に変更します。
-const DOWNLOAD_READY = false;
+// Windows版のzipは games/sono-keiyaku/download/ に置いています。止めるときは false に変更します。
+const DOWNLOAD_READY = true;
 // 公開時のリンクはここで変更します。
 const links = {
   play: 'play/index.html',
-  download: 'https://github.com/iamgamesite-official/iamgamesite-official.github.io/releases/download/v0.1/SonoKeiyaku_Trial_v0.1_Windows.zip',
+  download: 'download/SonoKeiyaku_Trial_v0.1_Windows.zip',
   contact: 'https://x.com/chirashigirl_gm',
   scan: ''
 };
