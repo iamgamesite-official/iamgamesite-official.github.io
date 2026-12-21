@@ -1,0 +1,42 @@
+﻿<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>1分ハンコ</title><link rel="icon" href="data:,"><link rel="stylesheet" href="assets/fonts.css"><link rel="stylesheet" href="style.css"></head>
+<body><aside id="cup"><img src="assets/cup.webp" alt="" style="display: block; width: 100%; height: auto"><div class="mist" aria-hidden="true"><i></i><i></i><i></i></div></aside><main>
+<div class="paper" id="loading"></div>
+<section id="title" hidden><article class="paper">
+<header><strong>1分ハンコ</strong><br>社 長 就 任 契 約 書</header>
+<div><b>第1条（仕事）</b><br>1分で、何枚さばけるかを競う。</div>
+<div><b>第2条（承認）</b><br>まともな書類は右へスワイプ。</div>
+<div><b>第3条（破棄）</b><br>怪しい書類は左へスワイプ。<br><small>※残業代は、支払われないものとする。</small></div>
+<footer>上記に同意し、<br>社長になります。<button id="start">ここに押して<br>はじめる</button></footer></article>
+<div class="note" id="record" hidden>これまでの最高<br><b id="old"></b></div><button id="practice">練習する</button></section>
+<section id="play" hidden>
+<img id="tray" src="assets/tray.png" alt="">
+<div id="watch"><img src="assets/watch.webp" alt=""><svg role="img" aria-label="残り時間" viewBox="0 0 700 900" style="position: absolute; inset: 0; width: 100%; height: 100%"><defs><clipPath id="g"><ellipse cx="350" cy="513" rx="228" ry="223"/></clipPath><clipPath id="n"><circle r="88"/></clipPath><linearGradient id="k" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset=".55" stop-color="#fff" stop-opacity=".06"/></linearGradient></defs><g transform="translate(350 513) scale(1 .98)"><circle r="83" fill="none" stroke="#b81f27" stroke-width="166" transform="rotate(-90)" stroke-dasharray="365.1 1043.0"></circle><g id="hand"><path d="M-7 34L-3 -192L3 -192L7 34Z" fill="#2b1a0c"/></g><circle r="90" fill="#efe8d8"/><circle r="90" fill="none" stroke="#b98a3c" stroke-width="5"/></g><g clip-path="url(#g)"><path d="M120 470C150 330 260 285 400 300C300 330 190 400 168 560Z" fill="url(#k)"/><path d="M505 655C555 610 575 550 570 490C590 560 575 640 520 690Z" fill="#fff" opacity=".28"/><path d="M232 270L300 270L140 760L72 760Z" fill="#fff" opacity=".16"/></g></svg><b id="time"></b><em hidden id="loss">−3秒</em></div>
+<div id="cards"><img src="assets/card-aoba.webp" alt="青葉印刷"><img src="assets/card-kitano.webp" alt="北野製菓"><img src="assets/card-minato.webp" alt="みなと文具"><img src="assets/card-shinonome.webp" alt="東雲運輸"></div>
+<div id="score" class="note"><b id="count"></b>枚<div id="combo"></div></div>
+<article class="paper" id="card">
+<span id="hint"></span><header>備品購入契約書</header>
+<div><small>第1条（品名）</small><b id="item"></b></div>
+<div><small>第2条（代金）</small><b id="price"></b></div>
+<div><small>第3条（納品）</small>翌月末まで</div>
+<div id="terms">特記事項　<span id="term"></span></div>
+<div>契約日　<b id="date"></b></div>
+<footer><div>（甲）<strong id="company"></strong></div><b id="seal"></b></footer>
+<footer><div>（乙）<strong>社長</strong></div><b id="mark">印</b></footer>
+<em id="why"></em></article>
+<span class="direction" id="left"><svg viewBox="0 0 30 24" aria-hidden="true"><path d="M28 11.4C20 12.8 11 12 3 12.4M11 4C8 7.6 6 10 2.6 12.4C6 14.4 9 17 12 20.6"/></svg>破棄</span><span class="direction" id="right">承認<svg viewBox="0 0 30 24" aria-hidden="true"><path d="M2 12.8C10 11.4 19 12.4 27 11.8M19 3.6C22 7 24 9.6 27.4 11.8C24 14 21 16.8 18 20.4"/></svg></span></section>
+<section id="result" hidden><article class="paper"><header><strong>辞 令</strong></header>
+<div>1分間の働きを認め、<br>貴殿を次の役に任命する。</div>
+<strong id="rank"></strong>
+<footer><div>さばいた枚数<br><strong id="total"></strong> 枚</div><div>正解率　<b id="rate"></b><br>最高連続　<b id="peak"></b><br>ベスト　<b id="best"></b></div></footer>
+<footer><small id="signed"></small><b class="ink">任命</b></footer></article>
+<div class="note" id="misses"><b>見のがした罠</b><div id="list"></div></div>
+<button id="retry"><img src="assets/stamp-set.webp" alt=""><span>もう一度</span></button>
+<a id="trial" href="../sono-keiyaku/"><small>秘書 白石より</small><br><b>次は、もっと巧妙な<br>契約書が届きます。</b><br><u>本編の体験版で遊ぶ</u></a>
+<a id="share" target="_blank" rel="noopener noreferrer">Xで共有</a></section>
+<button hidden id="mute" aria-label="音量" aria-expanded="false" aria-controls="volume"><svg aria-hidden="true" width="46" height="46" viewBox="0 0 46 46" style="filter: drop-shadow(0 4px 5px #000000a0)"><circle cx="23" cy="23" r="22" fill="#6f5019"/><circle cx="23" cy="23" r="20" fill="#e3bd62"/><circle cx="23" cy="23" r="15" fill="#c8993b"/><path d="M15 20v6h4l6 5V15l-6 5zM29 19a5 5 0 0 1 0 8" fill="none" stroke="#3a2810" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
+<div hidden id="volume" class="note">
+<label>効果音<input type="range" id="effects"></label>
+<label>BGM<input type="range" id="bgm"></label></div>
+</main><div hidden class="note" id="rotate">縦にしてください</div>
+<script src="game.js"></script></body></html>
