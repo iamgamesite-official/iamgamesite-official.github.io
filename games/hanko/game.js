@@ -23,7 +23,7 @@ const q=new URLSearchParams(location.search),duration=q.get('t')==='8'?8:60
 const main=document.querySelector('main'),card=$('card'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const lessons=[
  ['全部まともなら、右へスワイプして承認！',0],
- ['名刺と見比べて。１文字ちがうかも…？',1],
+ ['名刺と見比べて。１文字ちがうかも…？ 怪しかったら左へ！',1],
  ['500円×9…合計、合ってる…？',3],
  ['印はある？ 名刺と同じ会社かな…？',4],
  ['最後の一文、ちゃんと読んだ…？',5]
@@ -187,7 +187,9 @@ function toggleMemo(){
 }
 $('mute').onclick=toggleMemo
 document.addEventListener('pointerdown',e=>{
- if(!$('volume').hidden&&!e.target.closest('#volume,#mute'))toggleMemo()
+ if(e.target.closest('#volume,#mute'))return
+ if(!$('volume').hidden)toggleMemo()
+ else if(phase==='guide'&&!paused)closeGuide()
 },true)
 for(const id of ['effects','bgm']){
  const input=$(id)
@@ -320,8 +322,18 @@ function advance(now){
  if(paused||now<last)return
  const dt=(now-last)/1000;last=now;wait-=dt
  if(phase==='intro'&&wait<=0){
-  if(training){phase='active';show('play');deal();clock();return}
+  if(training){
+   phase='guide';show('play');deal();clock()
+   $('guide').hidden=false
+   $('play').classList.add('guiding')
+   return
+  }
   phase='ready';show('play');deal();clock();wait=3;card.classList.add('ready')
+ }
+ if(phase==='fade'&&wait<=0){
+  $('guide').hidden=true
+  $('play').classList.remove('guiding','fading')
+  phase='active';return
  }
  if(phase==='ready'){
   if(wait>0){card.dataset.ready=Math.ceil(wait);return}
@@ -350,7 +362,16 @@ function advance(now){
  }
 }
 function frame(t){advance(t);requestAnimationFrame(frame)}
+function closeGuide(){
+ phase='fade';wait=.3;last=performance.now()
+ $('play').classList.add('fading')
+}
 onkeydown=e=>{
+ if(phase==='guide'&&!paused&&['Enter',' ','ArrowLeft','ArrowRight'].includes(e.key)){
+  e.preventDefault()
+  if(!e.repeat)closeGuide()
+  return
+ }
  if(paused)return
  if(!['ArrowLeft','ArrowRight'].includes(e.key))return
  e.preventDefault()
